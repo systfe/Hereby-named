@@ -32,14 +32,14 @@ public final class AutoConfig {
         }
     }
     public static final class Thresholds {
-        public Threshold mountain=new Threshold(1000,0);
+        public Threshold mountain=new Threshold(600,0);
         public Threshold ocean=new Threshold(2000,0);
         public Threshold frozenOcean=new Threshold(1000,0);
-        public Threshold plain=new Threshold(1000,0);
-        public Threshold forest=new Threshold(1000,0);
-        public Threshold flower=new Threshold(1000,0);
+        public Threshold plain=new Threshold(1500,0);
+        public Threshold forest=new Threshold(1500,0);
+        public Threshold flower=new Threshold(1200,0);
         public Threshold desert=new Threshold(1500,0);
-        public Threshold lake=new Threshold(500,2000);
+        public Threshold lake=new Threshold(700,2000);
         public Threshold northland=new Threshold(1500,0);
         Threshold forKind(TerrainKind kind) {
             return switch(kind) {
@@ -64,16 +64,130 @@ public final class AutoConfig {
     public int mountainRangeSpan = 2000;
     public int mountainMassifChunks = 4096;
     public int mountainRidgeRatioPercent = 180;
+    public int neckCutWidth = 4;
     public String holePreservationFormula = "FOOTPRINT_RATIO";
     public String mapFont = "hereby_named:map_font";
-    public int mapFontOpacityPercent = 80;
+    public int mapFontOpacityPercent = 85;
+    public int regionFillOpacityPercent = 20;
+    public int regionBorderWidth = 2;
     public List<BiomeRule> biomeRules=new ArrayList<>();
-    public Map<String,String> biomeOverrides=new LinkedHashMap<>(Map.of(
-            "biomesoplenty:pumpkin_patch","FLOWER",
-            "biomeswevegone:pumpkin_valley","FLOWER",
-            "regions_unexplored:pumpkin_fields","FLOWER",
-            "biomeswevegone:shattered_glacier","NORTHLAND"
-    ));
+    public Map<String,String> biomeOverrides=defaultBiomeOverrides();
+
+    private static Map<String,String> defaultBiomeOverrides() {
+        Map<String,String> m = new LinkedHashMap<>();
+        m.put("biomesoplenty:pumpkin_patch", "FLOWER");
+        m.put("biomeswevegone:pumpkin_valley", "FLOWER");
+        m.put("regions_unexplored:pumpkin_fields", "FLOWER");
+        m.put("biomeswevegone:shattered_glacier", "NORTHLAND");
+        m.put("minecraft:stony_shore", "PLAIN,MOUNTAIN,DESERT,FOREST,FLOWER,NORTHLAND");
+        m.put("biomesoplenty:field", "PLAIN");
+        m.put("biomesoplenty:bayou", "FOREST");
+        m.put("biomesoplenty:bog", "FOREST,PLAIN");
+        m.put("biomesoplenty:cold_desert", "NORTHLAND");
+        m.put("biomesoplenty:coniferous_forest", "NORTHLAND,FOREST");
+        m.put("biomesoplenty:fir_clearing", "NORTHLAND,FOREST");
+        m.put("biomesoplenty:floodplain", "PLAIN");
+        m.put("biomesoplenty:jacaranda_glade", "FLOWER,PLAIN");
+        m.put("biomesoplenty:scrubland", "PLAIN");
+        m.put("biomesoplenty:tundra", "NORTHLAND,PLAIN");
+        m.put("biomesoplenty:tropics", "PLAIN,FOREST");
+        m.put("biomesoplenty:wasteland", "DESERT,PLAIN");
+        m.put("biomesoplenty:lush_savanna", "PLAIN,FLOWER");
+        m.put("minecraft:badlands", "DESERT");
+        m.put("minecraft:cold_ocean", "OCEAN,FROZEN_OCEAN,LAKE");
+        m.put("minecraft:deep_cold_ocean", "OCEAN,FROZEN_OCEAN,LAKE");
+        m.put("minecraft:eroded_badlands", "DESERT");
+        m.put("minecraft:grove", "MOUNTAIN,FOREST");
+        m.put("minecraft:meadow", "FLOWER,MOUNTAIN,PLAIN");
+        m.put("minecraft:mushroom_fields", "");
+        m.put("minecraft:savanna_plateau", "PLAIN,MOUNTAIN");
+        m.put("minecraft:river", "LAKE,NORTHLAND,FOREST,PLAIN,FLOWER,DESERT");
+        m.put("minecraft:sparse_jungle", "FOREST,FLOWER,PLAIN");
+        m.put("minecraft:swamp", "FOREST,PLAIN");
+        m.put("minecraft:lukewarm_ocean", "OCEAN,LAKE");
+        m.put("minecraft:ocean", "OCEAN,LAKE");
+        m.put("minecraft:warm_ocean", "OCEAN,LAKE");
+        m.put("minecraft:frozen_river", "NORTHLAND,LAKE");
+        m.put("terralith:alpine_grove", "MOUNTAIN,FOREST");
+        m.put("terralith:ashen_savanna", "PLAIN");
+        m.put("terralith:blooming_plateau", "FLOWER,MOUNTAIN,PLAIN");
+        m.put("terralith:lavender_forest", "FLOWER,FOREST,PLAIN");
+        m.put("terralith:moonlight_grove", "FLOWER,FOREST,PLAIN");
+        m.put("terralith:rocky_jungle", "MOUNTAIN,FOREST");
+        m.put("terralith:rocky_shrubland", "NORTHLAND,MOUNTAIN");
+        m.put("terralith:sakura_grove", "FLOWER,FOREST,PLAIN");
+        m.put("terralith:savanna_slopes", "PLAIN,MOUNTAIN");
+        m.put("terralith:shield_clearing", "PLAIN,FOREST");
+        m.put("terralith:siberian_grove", "MOUNTAIN,FOREST");
+        m.put("terralith:skylands_autumn", "OCEAN,FROZEN_OCEAN,PLAIN,MOUNTAIN,FOREST,FLOWER,DESERT,NORTHLAND");
+        m.put("terralith:skylands_spring", "OCEAN,FROZEN_OCEAN,PLAIN,MOUNTAIN,FOREST,FLOWER,DESERT,NORTHLAND");
+        m.put("terralith:skylands_summer", "OCEAN,FROZEN_OCEAN,PLAIN,MOUNTAIN,FOREST,FLOWER,DESERT,NORTHLAND");
+        m.put("terralith:skylands_winter", "OCEAN,FROZEN_OCEAN,PLAIN,MOUNTAIN,FOREST,FLOWER,DESERT,NORTHLAND");
+        m.put("terralith:snowy_maple_forest", "NORTHLAND,FOREST");
+        m.put("terralith:snowy_shield", "NORTHLAND,FOREST,PLAIN");
+        m.put("terralith:tropical_jungle", "FOREST,MOUNTAIN");
+        m.put("terralith:valley_clearing", "MOUNTAIN,PLAIN");
+        m.put("terralith:warm_river", "LAKE");
+        m.put("terralith:warped_mesa", "MOUNTAIN");
+        m.put("terralith:white_mesa", "MOUNTAIN");
+        m.put("terralith:yosemite_lowlands", "PLAIN,FOREST");
+        m.put("terralith:glacial_chasm", "NORTHLAND,FROZEN_OCEAN,LAKE");
+        m.put("biomesoplenty:moor", "PLAIN,MOUNTAIN");
+        m.put("biomesoplenty:highland", "PLAIN,MOUNTAIN");
+        m.put("natures_spirit:arid_highlands", "DESERT,MOUNTAIN,PLAIN");
+        m.put("natures_spirit:shrubby_highlands", "PLAIN,FOREST");
+        m.put("natures_spirit:woody_highlands", "MOUNTAIN,FOREST");
+        m.put("regions_unexplored:icy_heights", "MOUNTAIN,NORTHLAND");
+        m.put("terralith:temperate_highlands", "PLAIN,MOUNTAIN");
+        m.put("terralith:highlands", "PLAIN,MOUNTAIN");
+        m.put("terralith:forested_highlands", "FOREST,MOUNTAIN");
+        m.put("biomeswevegone:ironwood_gour", "DESERT,PLAIN");
+        m.put("regions_unexplored:cold_river", "LAKE");
+        m.put("regions_unexplored:muddy_river", "LAKE");
+        m.put("regions_unexplored:tropical_river", "LAKE,DESERT,PLAIN");
+        m.put("biomesoplenty:pasture", "PLAIN,FLOWER");
+        m.put("natures_spirit:cedar_thicket", "NORTHLAND,FOREST");
+        m.put("terralith:steppe", "NORTHLAND,PLAIN");
+        m.put("biomeswevegone:skyris_vale", "FLOWER,PLAIN,FOREST");
+        m.put("biomeswevegone:canadian_shield", "PLAIN,FOREST,FLOWER");
+        m.put("terralith:shield", "PLAIN,FOREST,FLOWER");
+        m.put("minecraft:cherry_grove", "FOREST,FLOWER");
+        m.put("biomeswevegone:sakura_grove", "FLOWER,FOREST");
+        m.put("minecraft:deep_frozen_ocean", "FROZEN_OCEAN,OCEAN,LAKE");
+        m.put("minecraft:deep_lukewarm_ocean", "OCEAN,LAKE");
+        m.put("minecraft:deep_ocean", "OCEAN,LAKE");
+        m.put("minecraft:frozen_ocean", "FROZEN_OCEAN,OCEAN,LAKE");
+        m.put("biomesoplenty:rocky_shrubland", "FOREST,PLAIN");
+        m.put("terralith:brushland", "FOREST,PLAIN");
+        return m;
+    }
+
+    /** 将配置值（支持单值如 "FOREST"、多优先级如 "NORTHLAND,FOREST" 或空串/OTHER）解析为有序去重的允许区域类型列表。 */
+    public static List<TerrainKind> parseKindPriorities(String spec) {
+        if (spec == null) return null;
+        String trimmed = spec.trim();
+        if (trimmed.isEmpty() || "OTHER".equals(trimmed)) return List.of();
+        List<TerrainKind> out = new ArrayList<>();
+        for (String token : trimmed.split(",")) {
+            String name = token.trim();
+            if (name.isEmpty() || "OTHER".equals(name)) continue;
+            TerrainKind kind = TerrainKind.valueOf(name);
+            if (!out.contains(kind)) out.add(kind);
+        }
+        return List.copyOf(out);
+    }
+
+    /** 将有序区域类型列表序列化为配置字符串；空列表输出空串，表示显式拒绝被任何自动区域吸收。 */
+    public static String formatKindPriorities(List<TerrainKind> kinds) {
+        if (kinds == null || kinds.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (TerrainKind k : kinds) {
+            if (k == null || k == TerrainKind.OTHER) continue;
+            if (sb.length() > 0) sb.append(',');
+            sb.append(k.name());
+        }
+        return sb.toString();
+    }
     public transient List<Name> names=new ArrayList<>(),roots=new ArrayList<>();
     public static AutoConfig load(Path directory) throws IOException {
         Files.createDirectories(directory);
@@ -99,8 +213,8 @@ public final class AutoConfig {
     private static void normalizeLegacyThresholds(JsonObject input) {
         JsonObject thresholds=input.getAsJsonObject("thresholds");
         if(thresholds==null) return;
-        Map<String,Integer> spans=Map.of("mountain",1000,"ocean",2000,"frozenOcean",1000,"plain",1000,
-                "forest",1000,"flower",1000,"desert",1500,"lake",500,"northland",1500);
+        Map<String,Integer> spans=Map.of("mountain",600,"ocean",2000,"frozenOcean",1000,"plain",1500,
+                "forest",1500,"flower",1200,"desert",1500,"lake",700,"northland",1500);
         for(var entry:spans.entrySet()) {
             if(!thresholds.has(entry.getKey()) || !thresholds.get(entry.getKey()).isJsonObject()) continue;
             JsonObject threshold=thresholds.getAsJsonObject(entry.getKey());
@@ -228,19 +342,26 @@ public final class AutoConfig {
         if(mountainRangeSpan<16 || mountainRangeSpan>1_000_000 || mountainMassifChunks<1 || mountainMassifChunks>500_000
                 || mountainRidgeRatioPercent<110 || mountainRidgeRatioPercent>1000)
             throw new IllegalArgumentException("山地形态参数超出范围");
+        if(neckCutWidth<2 || neckCutWidth>16)
+            throw new IllegalArgumentException("颈部切开宽度超出范围(2-16)");
         if(holePreservationFormula!=null && !Set.of("FOOTPRINT_RATIO","ANNULUS_RATIO").contains(holePreservationFormula.toUpperCase(Locale.ROOT)))
             throw new IllegalArgumentException("孔洞保留公式无效："+holePreservationFormula);
         if(mapFont!=null && !mapFont.isBlank() && !mapFont.matches("[a-z0-9_.-]+:[a-z0-9_./-]+"))
             throw new IllegalArgumentException("地图字体标识符无效："+mapFont);
         if(mapFontOpacityPercent<0 || mapFontOpacityPercent>100)
             throw new IllegalArgumentException("地图字体透明度超出范围(0-100)");
+        if(regionFillOpacityPercent<0 || regionFillOpacityPercent>100)
+            throw new IllegalArgumentException("区域填充不透明度超出范围(0-100)");
+        if(regionBorderWidth<0 || regionBorderWidth>6)
+            throw new IllegalArgumentException("区域边界线宽度超出范围(0-6)");
         for(BiomeRule r:biomeRules) if(r==null || r.kind()==null || r.biome()==null || !r.biome().matches("[a-z0-9_.-]+:[a-z0-9_./*-]+")) throw new IllegalArgumentException("群系覆盖规则无效");
         if(biomeOverrides!=null) {
             if(biomeOverrides.size()>8192) throw new IllegalArgumentException("群系覆盖数量超出范围");
             for(var entry:biomeOverrides.entrySet()) {
                 if(entry.getKey()==null || !entry.getKey().matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) throw new IllegalArgumentException("群系覆盖条目无效："+entry.getKey());
-                if(entry.getValue()==null || Arrays.stream(TerrainKind.values()).noneMatch(k -> k.name().equals(entry.getValue())))
-                    throw new IllegalArgumentException("群系覆盖类别无效："+entry.getValue());
+                if(entry.getValue()==null) throw new IllegalArgumentException("群系覆盖类别无效："+entry.getKey());
+                try { parseKindPriorities(entry.getValue()); }
+                catch(IllegalArgumentException ex) { throw new IllegalArgumentException("群系覆盖类别无效："+entry.getValue()); }
             }
         }
         for(List<Name> list:List.of(names,roots)) {

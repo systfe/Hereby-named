@@ -8,7 +8,7 @@ import java.util.concurrent.CompletableFuture;
 /** Samples recorded map data with a tick budget; pure geometry is built off the UI thread. */
 final class RegionOverlay {
     private static final RegionMesh EMPTY=new RegionMesh(List.of(),List.of(),List.of());
-    private final MapKnowledge knowledge;
+    private final SurfaceSource source;
     private final Set<ChunkCell> recorded=new HashSet<>();
     private final Deque<ChunkCell> unknown=new ArrayDeque<>();
     private List<RegionBook.Region> regions=List.of();
@@ -20,7 +20,7 @@ final class RegionOverlay {
     private boolean dirty;
     private CompletableFuture<Built> building;
     private record Built(long epoch,RegionMesh mesh) {}
-    RegionOverlay(MapKnowledge knowledge) { this.knowledge=knowledge; }
+    RegionOverlay(SurfaceSource source) { this.source=source; }
     RegionMesh mesh() { return mesh; }
     void update(String dimension,List<RegionBook.Region> regions,Integer layer) {
         if(this.dimension.equals(dimension) && this.regions==regions && Objects.equals(this.layer,layer)) return;
@@ -46,7 +46,7 @@ final class RegionOverlay {
             long until=now+2_000_000L;
             for(int budget=0;budget<512 && remaining>0 && System.nanoTime()<until;budget++) {
                 ChunkCell cell=unknown.removeFirst(); remaining--;
-                if(knowledge.sample(cell,true).biome()!=null) { recorded.add(cell); dirty=true; }
+                if(source.sample(dimension,cell,true).biome()!=null) { recorded.add(cell); dirty=true; }
                 else unknown.addLast(cell);
             }
             if(remaining==0) nextScan=now+1_000_000_000L;

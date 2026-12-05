@@ -5,11 +5,14 @@ license="MIT"
 [[mods]]
 modId="hereby_named"
 version="${version}"
-displayName="Xaero's World Map | Hereby Named"
-description='''Xaero's World Map | Hereby Named — layered, shared names for places you explore.'''
+displayName="此地名曰 (Hereby Named)"
+description='''此地名曰 (Hereby Named) — layered, shared names for places you explore.'''
 
 [[mixins]]
 config="hereby_named.mixins.json"
+
+[[mixins]]
+config="hereby_named.diorama.mixins.json"
 
 [[dependencies.hereby_named]]
     modId="neoforge"

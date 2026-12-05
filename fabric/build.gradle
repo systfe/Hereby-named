@@ -9,7 +9,7 @@ def javaRelease = modern ? 21 : 17
 def mapVersion = modern ? '1.44.2' : '1.47.0'
 def libVersion = modern ? '1.7.1' : '1.7.3'
 def localLibs = modern ? "${rootDir}/libs/1.21.1" : "${rootDir}/libs"
-def modVersion = providers.gradleProperty('mod_version').getOrElse('0.4.0')
+def modVersion = providers.gradleProperty('mod_version').getOrElse('1.0.0')
 
 version = "${modVersion}+${mc}-fabric"
 group = 'dev.herebynamed'
@@ -17,8 +17,12 @@ archivesBaseName = 'hereby-named'
 layout.buildDirectory = file("build/${mc}")
 
 sourceSets.main.java.srcDirs += project(':common').sourceSets.main.java.srcDirs
+sourceSets.main.java.srcDir(project(':common').file('src/diorama/java'))
+sourceSets.main.java.srcDir(project(':common').file("src/diorama-${mc}/java"))
 sourceSets.main.java.srcDir("src/platform/${mc}/java")
 sourceSets.main.resources.srcDirs += project(':common').sourceSets.main.resources.srcDirs
+sourceSets.main.resources.srcDir(project(':common').file('src/diorama/resources'))
+sourceSets.main.resources.srcDir("src/platform/${mc}/resources")
 sourceSets.test.java.srcDir("src/platform/${mc}/test")
 
 repositories {
@@ -34,6 +38,8 @@ dependencies {
     compileOnly 'org.spongepowered:mixin:0.8.5'
     modCompileOnly files("${localLibs}/xaeroworldmap-${mapVersion}.jar")
     modCompileOnly files("${localLibs}/xaerolib-${libVersion}.jar")
+    modCompileOnly files("${localLibs}/diorama-0.12.0+${modern ? '1.21-1.21.1' : '1.20.1'}.jar")
+    testRuntimeOnly files("${localLibs}/diorama-0.12.0+${modern ? '1.21-1.21.1' : '1.20.1'}-dev.jar")
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -70,6 +76,7 @@ processResources {
     inputs.property 'minecraft_version', mc
     inputs.property 'java_version', javaRelease
     inputs.property 'xaero_version', mapVersion
+    inputs.property 'modern', modern
     filesMatching('fabric.mod.json') {
         expand([
             'version': project.version,
@@ -77,5 +84,9 @@ processResources {
             'java_version': javaRelease,
             'xaero_version': mapVersion
         ])
+        filter { String line ->
+            line.replace('"mixins": ["hereby_named.mixins.json"]', '"mixins": ["hereby_named.mixins.json", "hereby_named.diorama.mixins.json"]')
+                .replace('"suggests": {', '"suggests": {"diorama": "*", ')
+        }
     }
 }

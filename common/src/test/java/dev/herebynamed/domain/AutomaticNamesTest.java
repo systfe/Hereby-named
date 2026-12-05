@@ -39,7 +39,7 @@ class AutomaticNamesTest {
         draft.names=new ArrayList<>(List.of(new AutoConfig.Name("风信洋",List.of("OCEAN"),"ANY")));
         draft.roots=new ArrayList<>(List.of(new AutoConfig.Name("瑟兰",List.of("FOREST"),"TEMPERATE")));
         draft.saveAll(directory);
-        assertEquals(1000,original.thresholds.forest.minimumSpan());
+        assertEquals(1500,original.thresholds.forest.minimumSpan());
         AutoConfig loaded=AutoConfig.load(directory);
         assertEquals(draft.thresholds.forest,loaded.thresholds.forest);
         assertEquals(draft.names,loaded.names);assertEquals(draft.roots,loaded.roots);
@@ -52,8 +52,8 @@ class AutomaticNamesTest {
                 "{\"enabled\":false,\"unlockSpan\":3000,\"minimumBiomeChunks\":9,\"thresholds\":{\"forest\":{\"minimumBiomes\":7}}}");
         AutoConfig config=AutoConfig.load(directory);
         assertFalse(config.enabled);assertEquals(3000,config.unlockSpan);
-        assertEquals(new AutoConfig.Threshold(1000,0),config.thresholds.forest);
-        assertEquals(new AutoConfig.Threshold(1000,0),config.thresholds.plain);
+        assertEquals(new AutoConfig.Threshold(1500,0),config.thresholds.forest);
+        assertEquals(new AutoConfig.Threshold(1500,0),config.thresholds.plain);
         String saved=java.nio.file.Files.readString(directory.resolve("automatic.json"));
         assertTrue(saved.contains("\"frozenOcean\""));
         assertTrue(saved.contains("\"maximumSpan\""));

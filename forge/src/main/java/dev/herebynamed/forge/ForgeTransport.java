@@ -10,11 +10,11 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 public final class ForgeTransport {
     private static final String PROTOCOL = "1";
+    private static volatile Consumer<Wire.Fragment> clientReceiver;
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("hereby_named", "network"),
             () -> PROTOCOL,
@@ -27,7 +27,11 @@ public final class ForgeTransport {
         void receive(net.minecraft.server.MinecraftServer server, ServerPlayer player, Wire.Fragment fragment);
     }
 
-    public static void initialize(Consumer<Wire.Fragment> clientReceiver, ServerReceiver serverReceiver) {
+    public static void registerClientReceiver(Consumer<Wire.Fragment> receiver) {
+        clientReceiver = receiver;
+    }
+
+    public static void initialize(ServerReceiver serverReceiver) {
         CHANNEL.registerMessage(0, Wire.Fragment.class,
                 (msg, buf) -> {
                     buf.writeInt(msg.id());
@@ -40,7 +44,10 @@ public final class ForgeTransport {
                     NetworkEvent.Context ctx = ctxSupplier.get();
                     ctx.enqueueWork(() -> {
                         if (ctx.getDirection().getReceptionSide().isClient()) {
-                            clientReceiver.accept(msg);
+                            Consumer<Wire.Fragment> receiver = clientReceiver;
+                            if (receiver != null) {
+                                receiver.accept(msg);
+                            }
                         } else {
                             ServerPlayer player = ctx.getSender();
                             if (player != null) {

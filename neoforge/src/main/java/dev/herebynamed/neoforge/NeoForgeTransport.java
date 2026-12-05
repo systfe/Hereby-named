@@ -1,6 +1,5 @@
 package dev.herebynamed.neoforge;
 
-import dev.herebynamed.client.HerebyNamedClient;
 import dev.herebynamed.net.RegionPayload;
 import dev.herebynamed.net.Wire;
 import dev.herebynamed.server.HerebyNamedServer;
@@ -10,7 +9,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
+import java.util.function.Consumer;
+
 public final class NeoForgeTransport {
+    private static volatile Consumer<Wire.Fragment> clientReceiver;
+
+    public static void registerClientReceiver(Consumer<Wire.Fragment> receiver) {
+        clientReceiver = receiver;
+    }
+
     public static void registerPayloadHandlers(RegisterPayloadHandlersEvent event) {
         var registrar = event.registrar("hereby_named").versioned("1");
         registrar.playBidirectional(
@@ -19,7 +26,10 @@ public final class NeoForgeTransport {
                 (payload, context) -> {
                     context.enqueueWork(() -> {
                         if (context.flow().isClientbound()) {
-                            HerebyNamedClient.REGIONS.receive(payload.fragment());
+                            Consumer<Wire.Fragment> receiver = clientReceiver;
+                            if (receiver != null) {
+                                receiver.accept(payload.fragment());
+                            }
                         } else if (context.player() instanceof ServerPlayer player) {
                             HerebyNamedServer.receive(player.getServer(), player, payload.fragment());
                         }

@@ -46,6 +46,16 @@ public final class AutoNames {
                     }
                     return Optional.of(oldest.name());
                 }
+                if(candidate.kind()==TerrainKind.DESERT) {
+                    String desired=candidate.wastelandDominant()?"荒漠":"沙漠";
+                    String current=oldest.name().endsWith("荒漠")?"荒漠":oldest.name().endsWith("沙漠")?"沙漠":"";
+                    if(!current.isEmpty() && !current.equals(desired)) {
+                        String updated=stem(oldest.name())+desired;
+                        if(valid(updated) && book.regions().stream().noneMatch(r -> !r.id().equals(oldest.id()) && r.name().equals(updated))) {
+                            return Optional.of(updated);
+                        }
+                    }
+                }
                 List<AutoConfig.Name> defaults=config.names.stream()
                         .filter(n -> n.fits(candidate.kind(),candidate.temperature()))
                         .filter(n -> n.text().equals(oldest.name())).toList();
@@ -130,7 +140,7 @@ public final class AutoNames {
             case PLAIN -> List.of("平原","之原").get(Math.floorMod(c.cells().stream().mapToInt(ChunkCell::hashCode).sum(),2));
             case NORTHLAND -> NORTHLAND_SUFFIXES.get(random.nextInt(NORTHLAND_SUFFIXES.size()));
             case FOREST -> List.of("森林","林").get(Math.floorMod(c.cells().stream().mapToInt(ChunkCell::hashCode).sum(),2));
-            case LAKE -> "湖";case FLOWER -> "花甸";case DESERT -> "沙漠";
+            case LAKE -> "湖";case FLOWER -> "花甸";case DESERT -> c.wastelandDominant() ? "荒漠" : "沙漠";
             default -> "";
         };
     }

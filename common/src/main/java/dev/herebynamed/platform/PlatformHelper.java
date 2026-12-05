@@ -11,6 +11,7 @@ import java.util.ServiceLoader;
 public interface PlatformHelper {
     Path configDir();
     boolean isModLoaded(String modId);
+    default boolean isFabric1211() { return false; }
 
     boolean canSendToServer();
     void sendToServer(FriendlyByteBuf packet);

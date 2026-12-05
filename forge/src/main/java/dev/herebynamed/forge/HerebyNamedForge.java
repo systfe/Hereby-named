@@ -1,6 +1,5 @@
 package dev.herebynamed.forge;
 
-import dev.herebynamed.client.HerebyNamedClient;
 import dev.herebynamed.platform.PlatformHelper;
 import dev.herebynamed.server.HerebyNamedServer;
 import net.minecraftforge.api.distmarker.Dist;
@@ -38,7 +37,7 @@ public final class HerebyNamedForge {
     }
 
     private void setup(final FMLCommonSetupEvent event) {
-        ForgeTransport.initialize(HerebyNamedClient.REGIONS::receive, HerebyNamedServer::receive);
+        ForgeTransport.initialize(HerebyNamedServer::receive);
     }
 
     private void onCommandsRegister(RegisterCommandsEvent event) {

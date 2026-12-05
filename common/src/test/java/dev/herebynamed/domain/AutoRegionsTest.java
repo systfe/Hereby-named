@@ -36,6 +36,7 @@ class AutoRegionsTest {
     }
     @Test void lakeNeedsKnownLandAllAroundAndAnUnknownGapPreventsNaming() {
         AutoConfig config=new AutoConfig(); config.unlockSpan=256;
+        config.thresholds.lake=new AutoConfig.Threshold(500,2000);
         Map<ChunkCell,TerrainSample> map=new HashMap<>();
         for(int x=-1;x<=32;x++) for(int z=-1;z<=32;z++)
             map.put(new ChunkCell(x,z),sample("minecraft:plains",TerrainKind.PLAIN));
@@ -51,6 +52,7 @@ class AutoRegionsTest {
     }
     @Test void aThirtyTwoBlockRiverConnectsForestAndFillsItsNarrowGap() {
         AutoConfig config=new AutoConfig(); config.unlockSpan=256;
+        config.thresholds.forest=new AutoConfig.Threshold(1000,0);
         Map<ChunkCell,TerrainSample> map=new HashMap<>();
         for(int x=0;x<64;x++) map.put(new ChunkCell(x,0),sample("test:forest",TerrainKind.FOREST));
         map.put(new ChunkCell(30,0),sample("minecraft:river",TerrainKind.RIVER));
@@ -64,6 +66,7 @@ class AutoRegionsTest {
 
     @Test void riverBridgeIsIncludedSoTheGeneratedRegionHasNoGap() {
         AutoConfig config=new AutoConfig();config.unlockSpan=256;
+        config.thresholds.forest=new AutoConfig.Threshold(1000,0);
         Map<ChunkCell,TerrainSample> map=new HashMap<>();
         for(int x=0;x<64;x++) map.put(new ChunkCell(x,0),sample("test:forest",TerrainKind.FOREST));
         map.put(new ChunkCell(30,0),sample("minecraft:river",TerrainKind.RIVER));
@@ -149,6 +152,7 @@ class AutoRegionsTest {
 
     @Test void unclosedNarrowRiverCrossingBridgesForestAcrossLongDistance() {
         AutoConfig config=new AutoConfig();config.unlockSpan=256;
+        config.biomeOverrides.remove("minecraft:river");
         config.thresholds.forest=new AutoConfig.Threshold(500,0);
         Map<ChunkCell,TerrainSample> map=new HashMap<>();
         // River runs vertically from z=-20 to z=40 (61 chunks long, far exceeding old bridge limits)
@@ -265,9 +269,9 @@ class AutoRegionsTest {
                 """;
             java.nio.file.Files.writeString(tempDir.resolve("automatic.json"), legacyJson);
             AutoConfig loaded = AutoConfig.load(tempDir);
-            assertEquals(1000, loaded.thresholds.forest.minimumSpan());
+            assertEquals(1500, loaded.thresholds.forest.minimumSpan());
             assertFalse(loaded.qualifies(TerrainKind.FOREST, 500));
-            assertTrue(loaded.qualifies(TerrainKind.FOREST, 1000));
+            assertTrue(loaded.qualifies(TerrainKind.FOREST, 1500));
         } finally {
             try (var s = java.nio.file.Files.walk(tempDir)) {
                 s.sorted(Comparator.reverseOrder()).forEach(p -> { try { java.nio.file.Files.deleteIfExists(p); } catch (Exception ignored) {} });
@@ -380,6 +384,74 @@ class AutoRegionsTest {
 
         long plainCount = book.regions().stream().filter(r -> r.name().equals("微风平原")).count();
         assertEquals(1, plainCount);
+    }
+
+    @Test void oceanNeckOfLessThanThreeChunksSplitsIntoSeparateSeaCandidates() {
+        AutoConfig config = new AutoConfig();
+        config.unlockSpan = 256;
+        config.thresholds.ocean = new AutoConfig.Threshold(500, 0);
+
+        Map<ChunkCell, TerrainSample> map = new HashMap<>();
+        // Western basin (x: 0..34, z: 0..8) -> span 560 >= 500
+        for (int x = 0; x <= 34; x++) {
+            for (int z = 0; z <= 8; z++) {
+                map.put(new ChunkCell(x, z), sample("minecraft:ocean", TerrainKind.OCEAN));
+            }
+        }
+        // Narrow 2-chunk strait (< 3) bridging (x: 35..38, z: 4..5)
+        for (int x = 35; x <= 38; x++) {
+            map.put(new ChunkCell(x, 4), sample("minecraft:ocean", TerrainKind.OCEAN));
+            map.put(new ChunkCell(x, 5), sample("minecraft:ocean", TerrainKind.OCEAN));
+        }
+        // Eastern basin (x: 39..73, z: 0..8) -> span 560 >= 500
+        for (int x = 39; x <= 73; x++) {
+            for (int z = 0; z <= 8; z++) {
+                map.put(new ChunkCell(x, z), sample("minecraft:ocean", TerrainKind.OCEAN));
+            }
+        }
+
+        var oceans = new TerrainAnalysis().analyze(map, config).candidates().stream()
+                .filter(c -> c.kind() == TerrainKind.OCEAN).toList();
+        assertEquals(2, oceans.size(), "Two ocean basins joined by a 2-chunk strait should split cleanly");
+        assertTrue(oceans.stream().anyMatch(c -> c.cells().contains(new ChunkCell(0, 0)) && !c.cells().contains(new ChunkCell(70, 0))));
+        assertTrue(oceans.stream().anyMatch(c -> c.cells().contains(new ChunkCell(70, 0)) && !c.cells().contains(new ChunkCell(0, 0))));
+    }
+
+    @Test void fillEnclosedHolesFillsOceanIslandsAndMediumLandPocketsBelowThreshold() {
+        AutoConfig config = new AutoConfig();
+        config.unlockSpan = 256;
+        config.thresholds.ocean = new AutoConfig.Threshold(500, 0);
+        config.thresholds.plain = new AutoConfig.Threshold(300, 0);
+
+        Map<ChunkCell, TerrainSample> oceanMap = new HashMap<>();
+        for (int x = 0; x < 60; x++) {
+            for (int z = 0; z < 60; z++) {
+                boolean island = x >= 28 && x <= 32 && z >= 28 && z <= 32; // 25 cells (< 1/3 of 3575)
+                oceanMap.put(new ChunkCell(x, z), new TerrainSample(
+                        island ? "minecraft:beach" : "minecraft:ocean",
+                        island ? TerrainKind.PLAIN : TerrainKind.OCEAN,
+                        0.6f, 62));
+            }
+        }
+        var ocean = new TerrainAnalysis().analyze(oceanMap, config).candidates().stream()
+                .filter(c -> c.kind() == TerrainKind.OCEAN).findFirst().orElseThrow();
+        assertTrue(ocean.cells().contains(new ChunkCell(30, 30)),
+                "OCEAN must fill enclosed small interior island holes instead of leaving holes in sea");
+
+        Map<ChunkCell, TerrainSample> plainMap = new HashMap<>();
+        for (int x = 0; x < 30; x++) {
+            for (int z = 0; z < 30; z++) {
+                boolean pocket = x >= 12 && x <= 16 && z >= 12 && z <= 16; // 25 cells (> 16, < 1/3 of 875)
+                plainMap.put(new ChunkCell(x, z), new TerrainSample(
+                        pocket ? "minecraft:forest" : "minecraft:plains",
+                        pocket ? TerrainKind.FOREST : TerrainKind.PLAIN,
+                        0.7f, 64));
+            }
+        }
+        var plain = new TerrainAnalysis().analyze(plainMap, config).candidates().stream()
+                .filter(c -> c.kind() == TerrainKind.PLAIN).findFirst().orElseThrow();
+        assertTrue(plain.cells().contains(new ChunkCell(14, 14)),
+                "PLAIN must fill enclosed medium interior pockets (>16 chunks) below preservation ratio");
     }
 }
 

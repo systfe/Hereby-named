@@ -12,8 +12,10 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import java.util.*;
+import java.util.function.Function;
 import java.util.function.IntConsumer;
 
 /** One isolated settings draft shared by the forms and list editors. */
@@ -38,6 +40,8 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
     private String biomeSearch = "";
     private boolean filterOnlyOverridden = false;
     private EditBox searchInput;
+    private boolean restoreSearchFocus;
+    private int searchCursor = -1;
 
     AutomaticConfigScreen(Screen parent, AutomaticRegions automatic, int tab) {
         super(Component.literal("自动区域设置"));
@@ -55,6 +59,32 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
         if (kind == null) return "暂不分类";
         for (int i = 0; i < KINDS.length; i++) if (KINDS[i] == kind) return LABELS[i];
         return kind == TerrainKind.RIVER ? "河流" : "暂不分类";
+    }
+
+    static String formatBiomeDisplay(String biomeId, Function<String, String> translator) {
+        if (biomeId == null || biomeId.isBlank()) return "";
+        int colon = biomeId.indexOf(':');
+        String namespace = colon >= 0 ? biomeId.substring(0, colon) : "minecraft";
+        String path = colon >= 0 ? biomeId.substring(colon + 1) : biomeId;
+        String key = "biome." + namespace + "." + path.replace('/', '.');
+        String localized = translator.apply(key);
+        String name = (localized != null && !localized.isBlank()) ? localized : path;
+        return namespace + "：" + name;
+    }
+
+    static boolean matchesBiomeQuery(String biomeId, String display, String rawQuery) {
+        if (rawQuery == null || rawQuery.isBlank()) return true;
+        String query = rawQuery.strip().toLowerCase(Locale.ROOT);
+        String normalizedQuery = query.replace('：', ':');
+        if (biomeId != null && biomeId.toLowerCase(Locale.ROOT).contains(normalizedQuery)) return true;
+        if (display == null) return false;
+        String lowerDisplay = display.toLowerCase(Locale.ROOT);
+        return lowerDisplay.contains(query) || lowerDisplay.replace('：', ':').contains(normalizedQuery);
+    }
+
+    private static String biomeDisplay(String biomeId) {
+        Language lang = Language.getInstance();
+        return formatBiomeDisplay(biomeId, key -> lang.has(key) ? lang.getOrDefault(key) : null);
     }
 
     private void refreshBiomeList() {
@@ -87,9 +117,8 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
             allBiomes.addAll(set);
         }
         filteredBiomes.clear();
-        String query = biomeSearch.strip().toLowerCase(Locale.ROOT);
         for (String id : allBiomes) {
-            boolean matchesSearch = query.isEmpty() || id.toLowerCase(Locale.ROOT).contains(query);
+            boolean matchesSearch = matchesBiomeQuery(id, biomeDisplay(id), biomeSearch);
             boolean isOverridden = draft.biomeOverrides != null && draft.biomeOverrides.containsKey(id);
             if (matchesSearch && (!filterOnlyOverridden || isOverridden)) {
                 filteredBiomes.add(id);
@@ -127,7 +156,7 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
     }
 
     private int count() {
-        return tab == 0 ? 9 : tab == 1 ? 11 : tab == 4 ? filteredBiomes.size() : names().size();
+        return tab == 0 ? 9 : tab == 1 ? 14 : tab == 4 ? filteredBiomes.size() : names().size();
     }
 
     private List<AutoConfig.Name> names() {
@@ -138,6 +167,7 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
         tab = nextTab;
         page = Math.max(0, nextPage);
         error = "";
+        restoreSearchFocus = false;
         rebuildWidgets();
     }
 
@@ -212,23 +242,23 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
     }
 
     private void globals() {
-        String[] labels = {"启用所需连续跨度", "所有区域最小跨度", "地表缓存区块上限", "分析间隔（秒）", "山脉／广域山地跨度", "广域山地最少区块数", "山岭长宽比（百分比）", ""};
-        String[] hints = {"256～1000000 格；已记录地表须连成一片", "16～100000 格；对所有类别生效", "4096～500000；更高上限会占用更多内存", "10～600 秒；更频繁分析会增加开销", "16～1000000 格；长条山地达到此跨度用山脉，宽广山地用峦", "1～500000 个区块；宽广山地达到此面积用峦", "110～1000；180 表示长边大于短边的 1.8 倍时视为绵延山地", ""};
-        int[] values = {draft.unlockSpan, draft.minimumSpan, draft.maximumSamples, draft.analysisIntervalSeconds, draft.mountainRangeSpan, draft.mountainMassifChunks, draft.mountainRidgeRatioPercent};
-        IntConsumer[] setters = {v -> draft.unlockSpan = v, v -> draft.minimumSpan = v, v -> draft.maximumSamples = v, v -> draft.analysisIntervalSeconds = v, v -> draft.mountainRangeSpan = v, v -> draft.mountainMassifChunks = v, v -> draft.mountainRidgeRatioPercent = v};
-        for (int index = page * rows; index < Math.min(11, (page + 1) * rows); index++) {
+        String[] labels = {"启用所需连续跨度", "所有区域最小跨度", "地表缓存区块上限", "分析间隔（秒）", "山脉／广域山地跨度", "广域山地最少区块数", "山岭长宽比（百分比）", "颈部切开宽度（区块）"};
+        String[] hints = {"256～1000000 格；已记录地表须连成一片", "16～100000 格；对所有类别生效", "4096～500000；更高上限会占用更多内存", "10～600 秒；更频繁分析会增加开销", "16～1000000 格；长条山地达到此跨度用山脉，宽广山地用峦", "1～500000 个区块；宽广山地达到此面积用峦", "110～1000；180 表示长边大于短边的 1.8 倍时视为绵延山地", "2～16 区块；窄于此宽度的走廊与细长尾端会被切开"};
+        int[] values = {draft.unlockSpan, draft.minimumSpan, draft.maximumSamples, draft.analysisIntervalSeconds, draft.mountainRangeSpan, draft.mountainMassifChunks, draft.mountainRidgeRatioPercent, draft.neckCutWidth};
+        IntConsumer[] setters = {v -> draft.unlockSpan = v, v -> draft.minimumSpan = v, v -> draft.maximumSamples = v, v -> draft.analysisIntervalSeconds = v, v -> draft.mountainRangeSpan = v, v -> draft.mountainMassifChunks = v, v -> draft.mountainRidgeRatioPercent = v, v -> draft.neckCutWidth = v};
+        for (int index = page * rows; index < Math.min(14, (page + 1) * rows); index++) {
             int y = 74 + (index - page * rows) * 24;
-            if (index == 7) {
+            if (index == 8) {
                 rowLabels.add("自动创建区域");
                 button(x + contentWidth - 96, y, 90, draft.enabled ? "开启" : "关闭", () -> { draft.enabled = !draft.enabled; rebuildWidgets(); });
                 continue;
             }
-            if (index == 8) {
+            if (index == 9) {
                 rowLabels.add("删除保护（防重新生成）");
                 button(x + contentWidth - 96, y, 90, draft.suppressDeletedRegions ? "开启" : "关闭", () -> { draft.suppressDeletedRegions = !draft.suppressDeletedRegions; rebuildWidgets(); });
                 continue;
             }
-            if (index == 9) {
+            if (index == 10) {
                 rowLabels.add("地图显示字体");
                 String fontBtnText = (draft.mapFont == null || draft.mapFont.isBlank() || "hereby_named:map_font".equals(draft.mapFont))
                         ? "思源宋体" : "minecraft:default".equals(draft.mapFont) ? "原版字体" : "自定义";
@@ -239,7 +269,7 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
                 });
                 continue;
             }
-            if (index == 10) {
+            if (index == 11) {
                 rowLabels.add("地图字体不透明度");
                 addRenderableWidget(new AbstractSliderButton(x + contentWidth - 96, y, 90, 20,
                         Component.literal(draft.mapFontOpacityPercent + "%"), draft.mapFontOpacityPercent / 100.0) {
@@ -251,6 +281,39 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
                     @Override
                     protected void applyValue() {
                         draft.mapFontOpacityPercent = (int) Math.round(this.value * 100.0);
+                    }
+                });
+                continue;
+            }
+            if (index == 12) {
+                rowLabels.add("区域填充不透明度");
+                addRenderableWidget(new AbstractSliderButton(x + contentWidth - 96, y, 90, 20,
+                        Component.literal(draft.regionFillOpacityPercent + "%"), draft.regionFillOpacityPercent / 100.0) {
+                    @Override
+                    protected void updateMessage() {
+                        setMessage(Component.literal(draft.regionFillOpacityPercent + "%"));
+                    }
+
+                    @Override
+                    protected void applyValue() {
+                        draft.regionFillOpacityPercent = (int) Math.round(this.value * 100.0);
+                    }
+                });
+                continue;
+            }
+            if (index == 13) {
+                rowLabels.add("地图边界线宽度");
+                String widthText = draft.regionBorderWidth == 0 ? "隐藏" : String.valueOf(draft.regionBorderWidth);
+                addRenderableWidget(new AbstractSliderButton(x + contentWidth - 96, y, 90, 20,
+                        Component.literal(widthText), draft.regionBorderWidth / 6.0) {
+                    @Override
+                    protected void updateMessage() {
+                        setMessage(Component.literal(draft.regionBorderWidth == 0 ? "隐藏" : String.valueOf(draft.regionBorderWidth)));
+                    }
+
+                    @Override
+                    protected void applyValue() {
+                        draft.regionBorderWidth = (int) Math.round(this.value * 6.0);
                     }
                 });
                 continue;
@@ -287,17 +350,26 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
     }
 
     private void biomes() {
-        // Search bar
+        // Search bar: rebuildWidgets() 在 init() 前会清空焦点，故用显式标志在重建后恢复输入框焦点与光标
         int searchW = contentWidth - 140;
-        searchInput = new EditBox(font, x, 51, searchW, 18, Component.literal("搜索群系 ID"));
+        searchInput = new EditBox(font, x, 51, searchW, 18, Component.literal("搜索群系名或 ID"));
         searchInput.setValue(biomeSearch);
         searchInput.setResponder(s -> {
+            if (s.equals(biomeSearch)) return;
             biomeSearch = s;
+            restoreSearchFocus = true;
+            searchCursor = searchInput.getCursorPosition();
             refreshBiomeList();
             page = 0;
             rebuildWidgets();
         });
         addRenderableWidget(searchInput);
+        if (restoreSearchFocus) {
+            restoreSearchFocus = false;
+            if (searchCursor >= 0) searchInput.setCursorPosition(Math.min(searchCursor, biomeSearch.length()));
+            setFocused(searchInput);
+            searchInput.setFocused(true);
+        }
 
         // Filter button: All vs Modified
         button(x + searchW + 4, 50, 64, filterOnlyOverridden ? "仅看已改" : "全部群系", () -> {
@@ -322,19 +394,17 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
             int y = startY + (index - page * rows) * 24;
             String biomeId = filteredBiomes.get(index);
             boolean overridden = draft.biomeOverrides != null && draft.biomeOverrides.containsKey(biomeId);
-            TerrainKind currentKind = overridden ? TerrainKind.valueOf(draft.biomeOverrides.get(biomeId))
-                    : TerrainClassifier.defaultClassify(biomeId);
+            List<TerrainKind> priorities = effectivePrioritiesForBiome(biomeId);
 
-            rowLabels.add(biomeId);
+            rowLabels.add(biomeDisplay(biomeId));
 
-            // Button to cycle through kinds
-            int btnW = overridden ? 58 : 64;
-            button(x + contentWidth - (overridden ? 98 : 64), y, btnW, label(currentKind), () -> {
-                if (draft.biomeOverrides == null) draft.biomeOverrides = new LinkedHashMap<>();
-                int nextIdx = (currentKind.ordinal() + 1) % KINDS.length;
-                draft.biomeOverrides.put(biomeId, KINDS[nextIdx].name());
-                rebuildWidgets();
+            int btnW = overridden ? 92 : 128;
+            String summary = font.plainSubstrByWidth(formatPrioritySummary(priorities, false), btnW - 8);
+            Button pickBtn = button(x + contentWidth - (overridden ? 130 : 128), y, btnW, summary, () -> {
+                if (minecraft != null) minecraft.setScreen(new BiomePriorityScreen(biomeId));
             });
+            pickBtn.setTooltip(Tooltip.create(Component.literal(
+                    "优先级：" + formatPrioritySummary(priorities, true) + "\n点击设置允许吸收的区域类型与先后顺序")));
 
             // Single item reset button if overridden
             if (overridden) {
@@ -344,6 +414,50 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
                 });
             }
         }
+    }
+
+    private List<TerrainKind> defaultPrioritiesForBiome(String biomeId) {
+        if (minecraft != null && minecraft.level != null) {
+            try {
+                var reg = minecraft.level.registryAccess().registryOrThrow(Registries.BIOME);
+                var loc = net.minecraft.resources.ResourceLocation.tryParse(biomeId);
+                if (loc != null) {
+                    var holder = reg.getHolder(net.minecraft.resources.ResourceKey.create(Registries.BIOME, loc));
+                    if (holder.isPresent()) {
+                        float temp = holder.get().value().getBaseTemperature();
+                        Set<String> tags = holder.get().tags()
+                                .map(t -> t.location().toString())
+                                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                        AutoConfig clean = new AutoConfig();
+                        clean.biomeOverrides.clear();
+                        return TerrainClassifier.classifyPriorities(biomeId, tags, temp, 0, clean);
+                    }
+                }
+            } catch (Exception ignored) { }
+        }
+        return TerrainClassifier.defaultClassifyPriorities(biomeId);
+    }
+
+    private List<TerrainKind> effectivePrioritiesForBiome(String biomeId) {
+        if (draft.biomeOverrides != null && draft.biomeOverrides.containsKey(biomeId)) {
+            try {
+                List<TerrainKind> parsed = AutoConfig.parseKindPriorities(draft.biomeOverrides.get(biomeId));
+                if (parsed != null) return parsed;
+            } catch (Exception ignored) { }
+        }
+        return defaultPrioritiesForBiome(biomeId);
+    }
+
+    static String formatPrioritySummary(List<TerrainKind> priorities, boolean detailed) {
+        if (priorities == null || priorities.isEmpty()) return detailed ? "不吸收（禁止任何自动区域包含）" : "不吸收";
+        if (priorities.size() == 1) return (detailed ? "1. " : "") + label(priorities.get(0));
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < priorities.size(); i++) {
+            if (i > 0) sb.append(detailed ? " → " : ">");
+            if (detailed) sb.append(i + 1).append(". ");
+            sb.append(label(priorities.get(i)));
+        }
+        return sb.toString();
     }
 
     private void openEntry(int index) {
@@ -389,8 +503,11 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
         for (int i = 0; i < rowLabels.size(); i++) {
             String text = rowLabels.get(i);
             int color = 0xffffff;
-            if (tab == 4 && draft.biomeOverrides != null && draft.biomeOverrides.containsKey(text)) {
-                color = 0x88ff88; // Modified entries highlighted in soft green
+            if (tab == 4 && draft.biomeOverrides != null) {
+                int biomeIdx = page * rows + i;
+                if (biomeIdx < filteredBiomes.size() && draft.biomeOverrides.containsKey(filteredBiomes.get(biomeIdx))) {
+                    color = 0x88ff88; // Modified entries highlighted in soft green
+                }
             }
             context.drawString(font, font.plainSubstrByWidth(text, maxLabelW), x, startY + i * 24, color);
         }
@@ -503,6 +620,72 @@ final class AutomaticConfigScreen extends Screen implements EditorDialog {
             context.drawString(font, "名称（不含数字）", left, top + 23, 0xbbbbbb);
             context.drawCenteredString(font, "偏好可多选；留空表示不限", width / 2, top + 244, 0xaaaaaa);
             context.drawCenteredString(font, font.plainSubstrByWidth(entryError.isEmpty() ? "返回后点击“保存并应用”才会写入设置" : entryError, w), width / 2, top + 260, entryError.isEmpty() ? 0xaaaaaa : 0xff8888);
+        }
+    }
+
+    /** 群系多选优先级子界面：按点击选中先后决定优先级，未选中的区域类型不允许吸收该群系。 */
+    private final class BiomePriorityScreen extends Screen implements EditorDialog {
+        private final String biomeId;
+        private final List<TerrainKind> selected = new ArrayList<>();
+        private int left, top, w;
+
+        BiomePriorityScreen(String biomeId) {
+            super(Component.literal("群系区域优先级"));
+            this.biomeId = biomeId;
+            this.selected.addAll(effectivePrioritiesForBiome(biomeId));
+        }
+
+        private Button addBtn(int bx, int by, int bw, String text, Runnable action) {
+            return addRenderableWidget(Button.builder(Component.literal(text), b -> {
+                action.run();
+                if (minecraft != null && minecraft.screen == this) rebuildWidgets();
+            }).bounds(bx, by, bw, 20).build());
+        }
+
+        @Override protected void init() {
+            w = Math.min(310, width - 24);
+            left = (width - w) / 2;
+            top = Math.max(12, (height - 220) / 2);
+
+            int bw = (w - 4) / 3;
+            for (int i = 0; i < KINDS.length - 1; i++) {
+                TerrainKind kind = KINDS[i];
+                int rank = selected.indexOf(kind);
+                String text = rank >= 0 ? (rank + 1) + ". " + LABELS[i] : LABELS[i];
+                addBtn(left + (i % 3) * (bw + 2), top + 64 + (i / 3) * 24, bw, text, () -> {
+                    if (!selected.remove(kind)) selected.add(kind);
+                });
+            }
+
+            addBtn(left, top + 142, (w - 6) / 2, "清空（均不吸收）", selected::clear);
+            addBtn(left + (w + 6) / 2, top + 142, (w - 6) / 2, "恢复默认推断", () -> {
+                selected.clear();
+                selected.addAll(defaultPrioritiesForBiome(biomeId));
+            });
+
+            addBtn(left, top + 170, (w - 6) / 2, "应用到草稿", () -> {
+                if (draft.biomeOverrides == null) draft.biomeOverrides = new LinkedHashMap<>();
+                List<TerrainKind> defaults = defaultPrioritiesForBiome(biomeId);
+                if (selected.equals(defaults)) {
+                    draft.biomeOverrides.remove(biomeId);
+                } else {
+                    draft.biomeOverrides.put(biomeId, AutoConfig.formatKindPriorities(selected));
+                }
+                onClose();
+            });
+            addBtn(left + (w + 6) / 2, top + 170, (w - 6) / 2, "取消", this::onClose);
+        }
+
+        @Override public void onClose() { if (minecraft != null) minecraft.setScreen(AutomaticConfigScreen.this); }
+
+        @Override public void render(GuiGraphics context, int mx, int my, float delta) {
+            PlatformHelper.get().renderBackground(this, context, mx, my, delta);
+            super.render(context, mx, my, delta);
+            context.drawCenteredString(font, title, width / 2, top, 0xffffff);
+            context.drawCenteredString(font, font.plainSubstrByWidth(biomeDisplay(biomeId) + " (" + biomeId + ")", w), width / 2, top + 16, 0xddddff);
+            context.drawCenteredString(font, font.plainSubstrByWidth("当前优先级：" + formatPrioritySummary(selected, true), w), width / 2, top + 34, 0xaaffaa);
+            context.drawCenteredString(font, "点击类型按先后排序；再点取消选中，未选中不允许吸收", width / 2, top + 48, 0xaaaaaa);
+            context.drawCenteredString(font, "返回后点击“保存并应用”才会写入设置", width / 2, top + 198, 0xaaaaaa);
         }
     }
 }

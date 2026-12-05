@@ -6,7 +6,7 @@ def mc = '1.21.1'
 def neoforgeVersion = '21.1.77'
 def mapVersion = '1.44.2'
 def libVersion = '1.7.1'
-def modVersion = providers.gradleProperty('mod_version').getOrElse('0.4.0')
+def modVersion = providers.gradleProperty('mod_version').getOrElse('1.0.0')
 
 version = "${modVersion}+${mc}-neoforge"
 group = 'dev.herebynamed'
@@ -23,7 +23,10 @@ neoForge {
 }
 
 sourceSets.main.java.srcDirs += project(':common').sourceSets.main.java.srcDirs
+sourceSets.main.java.srcDir(project(':common').file('src/diorama/java'))
+sourceSets.main.java.srcDir(project(':common').file('src/diorama-1.21.1/java'))
 sourceSets.main.resources.srcDirs += project(':common').sourceSets.main.resources.srcDirs
+sourceSets.main.resources.srcDir(project(':common').file('src/diorama/resources'))
 
 repositories {
     mavenCentral()
@@ -35,6 +38,7 @@ repositories {
 dependencies {
     compileOnly "xaero.map:xaeroworldmap-neoforge-1.21.1:1.44.2"
     compileOnly "xaero.lib:xaerolib-neoforge-1.21.1:1.7.1"
+    compileOnly files("${rootDir}/libs/1.21.1/diorama-0.12.0+neoforge-1.21.1.jar")
 }
 
 java {

@@ -21,7 +21,7 @@ public final class MapController {
     private final GuiMapAccessor view;
     private final Minecraft client = Minecraft.getInstance();
     private final ClientRegions data = HerebyNamedClient.REGIONS;
-    private final MapKnowledge knowledge;
+    private final SurfaceSource surfaceSource;
     private final List<Button> controls = new ArrayList<>();
     private final Map<Integer,String> remembered = new HashMap<>();
     private final RegionOverlay overlay;
@@ -40,8 +40,12 @@ public final class MapController {
     private Set<String> previousRegionIds = Set.of();
     private Set<Integer> previousLayers = Set.of();
     private long expectedGeneration;
+    private static final long PAN_DURATION_NANOS = 350_000_000L;
+    private boolean panActive;
+    private double panStartX, panStartZ, panTargetX, panTargetZ, panLastX, panLastZ;
+    private long panStartNanos;
 
-    public MapController(GuiMap map) { this.map = map; this.view = (GuiMapAccessor)map; knowledge = new MapKnowledge(map.getMapProcessor()); overlay=new RegionOverlay(knowledge); }
+    public MapController(GuiMap map) { this.map = map; this.view = (GuiMapAccessor)map; surfaceSource = XaeroIntegration.surfaceSource(map.getMapProcessor()); overlay=new RegionOverlay(surfaceSource); }
     public GuiMap screen() { return map; }
     public void close() { job = null; pressed = -1; controls.clear(); data.exit(); }
     private String dimension() {
@@ -164,6 +168,7 @@ public final class MapController {
         return map.getChildAt(x,y).filter(w -> w instanceof AbstractWidget aw && aw.visible).isPresent();
     }
     public boolean mouseDown(double x,double y,int button) {
+        panActive = false;
         if (popup != null) { popup.click(x,y,button); return false; }
         for (Button control : controls) {
             if (control.mouseClicked(x,y,button)) return false;
@@ -208,8 +213,10 @@ public final class MapController {
             List<RegionBook.Region> regions=currentRegions();
             if (!regions.isEmpty()) {
                 int index=0; for(int i=0;i<regions.size();i++) if(regions.get(i).id().equals(selected)) index=i;
-                selected=regions.get(Math.floorMod(index+(Screen.hasShiftDown()?-1:1),regions.size())).id();
+                RegionBook.Region next=regions.get(Math.floorMod(index+(Screen.hasShiftDown()?-1:1),regions.size()));
+                selected=next.id();
                 remembered.put(layer,selected); build();
+                panToRegionIfOffscreen(next);
             }
             return false;
         }
@@ -219,7 +226,7 @@ public final class MapController {
         return true;
     }
     private void begin(ChunkCell from,ChunkCell to,boolean flood,boolean add) {
-        try { job=new SelectionJob(selected,add,knowledge,from,to,flood); }
+        try { job=new SelectionJob(selected,add,surfaceSource,dimension,from,to,flood); }
         catch (IllegalArgumentException ex) { data.message(ex.getMessage()); }
     }
     public void tick() {
@@ -283,8 +290,53 @@ public final class MapController {
         return false;
     }
 
+    private void panToRegionIfOffscreen(RegionBook.Region region) {
+        if (region == null || region.cells().isEmpty() || view.hereby$scale() <= 0) return;
+        double scale = view.hereby$scale() / client.getWindow().getGuiScale();
+        for (ChunkCell cell : region.cells()) {
+            int x1 = screenX(cell.x(), scale), z1 = screenZ(cell.z(), scale);
+            int x2 = screenX(cell.x() + 1, scale), z2 = screenZ(cell.z() + 1, scale);
+            if (x2 >= 0 && x1 <= map.width && z2 >= 0 && z1 <= map.height) return;
+        }
+        long sumX = 0, sumZ = 0;
+        int count = region.cells().size();
+        for (ChunkCell cell : region.cells()) { sumX += cell.x(); sumZ += cell.z(); }
+        double meanX = (double) sumX / count, meanZ = (double) sumZ / count;
+        double bestDist = Double.POSITIVE_INFINITY, anchorX = meanX + 0.5, anchorZ = meanZ + 0.5;
+        for (ChunkCell cell : region.cells()) {
+            double dx = cell.x() - meanX, dz = cell.z() - meanZ, d = dx * dx + dz * dz;
+            if (d < bestDist) { bestDist = d; anchorX = cell.x() + 0.5; anchorZ = cell.z() + 0.5; }
+        }
+        panStartX = view.hereby$cameraX();
+        panStartZ = view.hereby$cameraZ();
+        panTargetX = anchorX * 16.0;
+        panTargetZ = anchorZ * 16.0;
+        panLastX = panStartX;
+        panLastZ = panStartZ;
+        panStartNanos = System.nanoTime();
+        panActive = true;
+    }
+
+    private void tickCameraPan() {
+        if (!panActive) return;
+        if (Math.abs(view.hereby$cameraX() - panLastX) > 1e-3 || Math.abs(view.hereby$cameraZ() - panLastZ) > 1e-3) {
+            panActive = false;
+            return;
+        }
+        double t = Math.min(1.0, (System.nanoTime() - panStartNanos) / (double) PAN_DURATION_NANOS);
+        double eased = 1.0 - Math.pow(1.0 - t, 3.0);
+        double nextX = panStartX + (panTargetX - panStartX) * eased;
+        double nextZ = panStartZ + (panTargetZ - panStartZ) * eased;
+        view.hereby$setCameraX(nextX);
+        view.hereby$setCameraZ(nextZ);
+        panLastX = nextX;
+        panLastZ = nextZ;
+        if (t >= 1.0) panActive = false;
+    }
+
     public void render(GuiGraphics context,int mouseX,int mouseY) {
         if (dimension.isEmpty() || isHiddenUi()) return;
+        tickCameraPan();
         drawOverlay(context);
         context.pose().pushPose(); context.pose().translate(0,0,500);
         List<String> names=book().namesAtBlock(view.hereby$mouseX(),view.hereby$mouseZ());
@@ -339,19 +391,32 @@ public final class MapController {
         double halfWidth=map.width/(2*scale),halfHeight=map.height/(2*scale);
         RegionMesh.View visible=mesh.inView((view.hereby$cameraX()-halfWidth-1)/16,(view.hereby$cameraZ()-halfHeight-1)/16,
                 (view.hereby$cameraX()+halfWidth+1)/16,(view.hereby$cameraZ()+halfHeight+1)/16);
+        int fillOpacityPct = 20;
+        int borderWidth = 2;
+        if (HerebyNamedClient.AUTOMATIC != null && HerebyNamedClient.AUTOMATIC.config() != null) {
+            fillOpacityPct = Math.max(0, Math.min(100, HerebyNamedClient.AUTOMATIC.config().regionFillOpacityPercent));
+            borderWidth = Math.max(0, Math.min(6, HerebyNamedClient.AUTOMATIC.config().regionBorderWidth));
+        }
+        int fillAlphaBits = (Math.round(fillOpacityPct * 255f / 100f) & 0xFF) << 24;
         context.enableScissor(0,0,map.width,map.height);
         for(var fill:visible.fills()) {
             int x=screenX(fill.x1(),scale), y=screenZ(fill.z1(),scale);
             int x2=screenX(fill.x2(),scale), y2=screenZ(fill.z2(),scale);
             if(x2<0 || y2<0 || x>map.width || y>map.height) continue;
             // Adjacent shapes share exactly the same rounded boundary: no bright grid seams.
-            context.fill(Math.max(0,x),Math.max(0,y),Math.min(map.width,x2),Math.min(map.height,y2),0x44000000|fill.color());
+            context.fill(Math.max(0,x),Math.max(0,y),Math.min(map.width,x2),Math.min(map.height,y2),fillAlphaBits|fill.color());
         }
-        for(var edge:visible.edges()) {
-            int x=screenX(edge.x1(),scale), y=screenZ(edge.z1(),scale);
-            int x2=screenX(edge.x2(),scale), y2=screenZ(edge.z2(),scale);
-            if(x2<0 || y2<0 || x>map.width || y>map.height) continue;
-            context.fill(Math.max(0,x),Math.max(0,y),Math.min(map.width,Math.max(x+1,x2)),Math.min(map.height,Math.max(y+1,y2)),0xdd000000|edge.color());
+        if (borderWidth > 0) {
+            int borderBefore = (borderWidth - 1) / 2;
+            int borderAfter = borderWidth - borderBefore;
+            for(var edge:visible.edges()) {
+                int x=screenX(edge.x1(),scale), y=screenZ(edge.z1(),scale);
+                int x2=screenX(edge.x2(),scale), y2=screenZ(edge.z2(),scale);
+                if(x2+borderAfter<0 || y2+borderAfter<0 || x-borderBefore>map.width || y-borderBefore>map.height) continue;
+                int ex1 = x - borderBefore, ez1 = y - borderBefore;
+                int ex2 = Math.max(x + borderAfter, x2 + borderAfter - 1), ez2 = Math.max(y + borderAfter, y2 + borderAfter - 1);
+                context.fill(Math.max(0, ex1), Math.max(0, ez1), Math.min(map.width, ex2), Math.min(map.height, ez2), 0xee000000 | edge.color());
+            }
         }
         context.pose().pushPose(); context.pose().translate(0,0,10);
         ResourceLocation fontLoc = ResourceLocation.tryParse("hereby_named:map_font");

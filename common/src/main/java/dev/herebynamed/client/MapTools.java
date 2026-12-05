@@ -12,7 +12,7 @@ import net.minecraft.util.FormattedCharSequence;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-final class MapTools {
+public final class MapTools {
     private static final ResourceLocation ICONS = ResourceLocation.tryParse("hereby_named:textures/gui/map_tools.png");
 
     public interface HintedWidget {
@@ -20,15 +20,15 @@ final class MapTools {
         boolean showHint();
     }
 
-    static Button icon(int x, int y, int icon, String hint, BooleanSupplier showHint, Button.OnPress action) {
+    public static Button icon(int x, int y, int icon, String hint, BooleanSupplier showHint, Button.OnPress action) {
         return new IconButton(x, y, icon, hint, showHint, action);
     }
 
-    static Button selector(int x, int y, int width, String value, String hint, int color, BooleanSupplier showHint, Button.OnPress action) {
+    public static Button selector(int x, int y, int width, String value, String hint, int color, BooleanSupplier showHint, Button.OnPress action) {
         return new SelectorButton(x, y, width, value, hint, color, showHint, action);
     }
 
-    static void drawTooltip(GuiGraphics context, Font font, String text, int mouseX, int mouseY, int screenWidth, int screenHeight) {
+    public static void drawTooltip(GuiGraphics context, Font font, String text, int mouseX, int mouseY, int screenWidth, int screenHeight) {
         if (text == null || text.isEmpty()) return;
         List<FormattedCharSequence> lines = font.split(Component.literal(text), 220);
         if (lines.isEmpty()) return;

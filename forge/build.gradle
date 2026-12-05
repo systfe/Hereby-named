@@ -6,7 +6,7 @@ def mc = '1.20.1'
 def forgeVersion = '1.20.1-47.3.0'
 def mapVersion = '1.47.0'
 def libVersion = '1.7.3'
-def modVersion = providers.gradleProperty('mod_version').getOrElse('0.4.0')
+def modVersion = providers.gradleProperty('mod_version').getOrElse('1.0.0')
 
 version = "${modVersion}+${mc}-forge"
 group = 'dev.herebynamed'
@@ -23,7 +23,16 @@ legacyForge {
 }
 
 sourceSets.main.java.srcDirs += project(':common').sourceSets.main.java.srcDirs
+sourceSets.main.java.srcDir(project(':common').file('src/diorama/java'))
+sourceSets.main.java.srcDir('src/diorama-1.20.1/java')
 sourceSets.main.resources.srcDirs += project(':common').sourceSets.main.resources.srcDirs
+sourceSets.main.resources.srcDir(project(':common').file('src/diorama/resources'))
+
+mixin {
+    config 'hereby_named.mixins.json'
+    config 'hereby_named.diorama.mixins.json'
+    add sourceSets.main, 'hereby_named.refmap.json'
+}
 
 repositories {
     mavenCentral()
@@ -35,6 +44,8 @@ repositories {
 dependencies {
     compileOnly "xaero.map:xaeroworldmap-forge-1.20.1:1.47.0:dev"
     compileOnly "xaero.lib:xaerolib-forge-1.20.1:1.7.3:dev"
+    compileOnly files("${rootDir}/libs/diorama-0.12.0+1.20.1-dev.jar")
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 
 java {
@@ -56,6 +67,11 @@ processResources {
             'minecraft_version': mc
         ])
     }
+    filesMatching('hereby_named.diorama.mixins.json') {
+        filter { String line ->
+            line.replace('"package": "dev.herebynamed.diorama.mixin",', '"package": "dev.herebynamed.diorama.mixin",\n  "refmap": "hereby_named.refmap.json",')
+        }
+    }
 }
 
 jar {
@@ -67,7 +83,7 @@ jar {
             'Implementation-Title': 'hereby_named',
             'Implementation-Version': project.version,
             'Implementation-Vendor': 'herebynamed',
-            'MixinConfigs': 'hereby_named.mixins.json'
+            'MixinConfigs': 'hereby_named.mixins.json,hereby_named.diorama.mixins.json'
         ])
     }
 }

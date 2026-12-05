@@ -1,0 +1,94 @@
+{
+  "modId": "hereby_named",
+  "basePackage": "dev/herebynamed",
+  "protocolMagicHex": "0x48424e33",
+  "expectedName": "此地名曰 (Hereby Named)",
+  "forbiddenPrefixes": [
+    "Xaero的世界地图 |",
+    "Xaero's World Map |"
+  ],
+  "forbiddenVersionFragments": [
+    "0.4.0",
+    "0.3.",
+    "${version}",
+    "${minecraft_version}"
+  ],
+  "loaders": [
+    {
+      "id": "fabric-1.20.1",
+      "loader": "fabric",
+      "mc": "1.20.1",
+      "javaVersion": 17,
+      "classMajor": 61,
+      "jarPattern": "hereby-named-{version}+1.20.1-fabric.jar",
+      "buildRelPath": "fabric/build/1.20.1/libs/hereby-named-{version}+1.20.1-fabric.jar",
+      "metaPath": "fabric.mod.json",
+      "metaType": "fabric",
+      "mcRange": "1.20.1",
+      "supportsDiorama": true,
+      "serverEntry": "dev/herebynamed/fabric/HerebyNamedFabric",
+      "clientEntry": "dev/herebynamed/fabric/HerebyNamedFabricClient",
+      "transportClasses": [
+        "dev/herebynamed/fabric/HerebyNamedFabric",
+        "dev/herebynamed/fabric/FabricPlatformHelper"
+      ]
+    },
+    {
+      "id": "forge-1.20.1",
+      "loader": "forge",
+      "mc": "1.20.1",
+      "javaVersion": 17,
+      "classMajor": 61,
+      "jarPattern": "hereby-named-{version}+1.20.1-forge.jar",
+      "buildRelPath": "forge/build/libs/hereby-named-{version}+1.20.1-forge.jar",
+      "metaPath": "META-INF/mods.toml",
+      "metaType": "forge",
+      "mcRange": "[1.20.1,1.20.2)",
+      "supportsDiorama": true,
+      "serverEntry": "dev/herebynamed/forge/HerebyNamedForge",
+      "clientEntry": "dev/herebynamed/forge/HerebyNamedForgeClient",
+      "transportClasses": [
+        "dev/herebynamed/forge/HerebyNamedForge",
+        "dev/herebynamed/forge/ForgeTransport"
+      ]
+    },
+    {
+      "id": "fabric-1.21.1",
+      "loader": "fabric",
+      "mc": "1.21.1",
+      "javaVersion": 21,
+      "classMajor": 65,
+      "jarPattern": "hereby-named-{version}+1.21.1-fabric.jar",
+      "buildRelPath": "fabric/build/1.21.1/libs/hereby-named-{version}+1.21.1-fabric.jar",
+      "metaPath": "fabric.mod.json",
+      "metaType": "fabric",
+      "mcRange": "1.21.1",
+      "supportsDiorama": true,
+      "serverEntry": "dev/herebynamed/fabric/HerebyNamedFabric",
+      "clientEntry": "dev/herebynamed/fabric/HerebyNamedFabricClient",
+      "transportClasses": [
+        "dev/herebynamed/fabric/HerebyNamedFabric",
+        "dev/herebynamed/fabric/FabricPlatformHelper"
+      ]
+    },
+    {
+      "id": "neoforge-1.21.1",
+      "loader": "neoforge",
+      "mc": "1.21.1",
+      "javaVersion": 21,
+      "classMajor": 65,
+      "jarPattern": "hereby-named-{version}+1.21.1-neoforge.jar",
+      "buildRelPath": "neoforge/build/libs/hereby-named-{version}+1.21.1-neoforge.jar",
+      "metaPath": "META-INF/neoforge.mods.toml",
+      "metaType": "neoforge",
+      "mcRange": "[1.21.1,1.21.2)",
+      "supportsDiorama": true,
+      "serverEntry": "dev/herebynamed/neoforge/HerebyNamedNeoForge",
+      "clientEntry": "dev/herebynamed/neoforge/HerebyNamedNeoForgeClient",
+      "transportClasses": [
+        "dev/herebynamed/neoforge/HerebyNamedNeoForge",
+        "dev/herebynamed/neoforge/NeoForgeTransport"
+      ]
+    }
+  ]
+}

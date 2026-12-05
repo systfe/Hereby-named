@@ -4,18 +4,19 @@ import dev.herebynamed.domain.*;
 import java.util.*;
 
 /** Incremental selection keeps large flood fills and recorded-map loading off the render hot path. */
-final class SelectionJob {
-    final String region;
-    final boolean add;
+public final class SelectionJob {
+    public final String region;
+    public final boolean add;
     private final BiomeSelection.Walker flood;
-    private final MapKnowledge knowledge;
+    private final SurfaceSource source;
+    private final String dimension;
     private final Deque<ChunkCell> pending = new ArrayDeque<>();
     private final Set<ChunkCell> visited = new HashSet<>(), selected = new HashSet<>();
     private long waitingSince;
-    SelectionJob(String region, boolean add, MapKnowledge knowledge, ChunkCell start, ChunkCell end, boolean flood) {
-        this.region = region; this.add = add; this.knowledge = knowledge;
+    public SelectionJob(String region, boolean add, SurfaceSource source, String dimension, ChunkCell start, ChunkCell end, boolean flood) {
+        this.region = region; this.add = add; this.source = source; this.dimension = dimension;
         this.flood = flood ? new BiomeSelection.Walker(start, c -> {
-            MapKnowledge.Sample sample=knowledge.sample(c,true);
+            SurfaceSource.Sample sample=source.sample(dimension,c,true);
             return new BiomeSelection.Sample(sample.biome(),sample.loading());
         },65_536) : null;
         if (!flood) {
@@ -25,7 +26,7 @@ final class SelectionJob {
             for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) pending.add(new ChunkCell(x,z));
         }
     }
-    boolean advance() {
+    public boolean advance() {
         long until = System.nanoTime()+3_000_000L;
         if(flood!=null) {
             for(int budget=0;budget<512 && !flood.complete() && System.nanoTime()<until;budget++) {
@@ -37,7 +38,7 @@ final class SelectionJob {
         for (int budget = 0; budget < 512 && !pending.isEmpty() && System.nanoTime() < until; budget++) {
             ChunkCell cell = pending.peekFirst();
             if (visited.contains(cell)) { pending.removeFirst(); continue; }
-            MapKnowledge.Sample sample = knowledge.sample(cell, true);
+            SurfaceSource.Sample sample = source.sample(dimension, cell, true);
             if (sample.loading()) {
                 checkWait();
                 return false;
@@ -53,7 +54,7 @@ final class SelectionJob {
         if(waitingSince==0) waitingSince=System.nanoTime();
         if(System.nanoTime()-waitingSince>30_000_000_000L) throw new IllegalArgumentException("读取已记录地图超时，本次选择已取消");
     }
-    Set<ChunkCell> result() { return flood==null?Set.copyOf(selected):flood.result(); }
-    int size() { return flood==null?selected.size():flood.size(); }
-    boolean biomeSelection() { return flood!=null; }
+    public Set<ChunkCell> result() { return flood==null?Set.copyOf(selected):flood.result(); }
+    public int size() { return flood==null?selected.size():flood.size(); }
+    public boolean biomeSelection() { return flood!=null; }
 }

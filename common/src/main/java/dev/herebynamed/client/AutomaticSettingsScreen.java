@@ -14,11 +14,13 @@ final class AutomaticSettingsScreen extends Screen implements EditorDialog {
     private final AutomaticRegions automatic;
     private int top;
     private boolean wasReady;
+    private boolean wasAllowed;
     AutomaticSettingsScreen(Screen parent,AutomaticRegions automatic) {
         super(Component.literal("自动创建区域"));this.parent=parent;this.automatic=automatic;
     }
     @Override protected void init() {
         wasReady=automatic.ready();
+        wasAllowed=HerebyNamedClient.REGIONS.automaticAllowed();
         top=Math.max(8,(height-236)/2);int x=width/2-120;
         addRenderableWidget(Button.builder(Component.literal(automatic.enabled()?"自动创建：开启":"自动创建：关闭"),b -> {
             automatic.toggle();b.setMessage(Component.literal(automatic.enabled()?"自动创建：开启":"自动创建：关闭"));
@@ -29,7 +31,7 @@ final class AutomaticSettingsScreen extends Screen implements EditorDialog {
         button(x+124,top+120,116,"重新加载配置",() -> { automatic.reload();rebuildWidgets(); });
         button(x,top+146,116,"重新分析",() -> confirm("重新分析已探索地表？手动区域与删除保护会保留。",automatic::reanalyze));
         button(x+124,top+146,116,"允许删除处重建",() -> confirm("解除全部已删除自动区域的重建保护？此操作不会删除现有区域。",automatic::allowAgain))
-                .active=HerebyNamedClient.REGIONS.automaticAllowed();
+                .active=wasAllowed;
         button(x,top+170,240,"地图字体设置：" + fontSummary(), () -> { if(minecraft!=null) minecraft.setScreen(new FontSettingsScreen(this,automatic)); }).active=wasReady;
         button(x,top+196,240,"完成",this::onClose);
     }
@@ -42,7 +44,7 @@ final class AutomaticSettingsScreen extends Screen implements EditorDialog {
     }
     @Override public void tick() {
         HerebyNamedClient.REGIONS.busy();automatic.tick();
-        if(wasReady!=automatic.ready()) rebuildWidgets();
+        if(wasReady!=automatic.ready() || wasAllowed!=HerebyNamedClient.REGIONS.automaticAllowed()) rebuildWidgets();
     }
     private Button button(int x,int y,int width,String label,Runnable action) {
         return addRenderableWidget(Button.builder(Component.literal(label),b -> action.run()).bounds(x,y,width,20).build());

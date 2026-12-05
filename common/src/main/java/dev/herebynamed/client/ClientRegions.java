@@ -16,7 +16,9 @@ import java.nio.file.Path;
 import java.util.*;
 
 public final class ClientRegions {
-    private final Minecraft client = Minecraft.getInstance();
+    private Minecraft client;
+    private final boolean useMinecraft;
+    private final Path fixedStoreDir;
     private final Map<String, Snapshot> shared = new HashMap<>();
     private final Map<String, RegionBook> local = new HashMap<>();
     private final Set<String> failed = new HashSet<>();
@@ -34,7 +36,19 @@ public final class ClientRegions {
     private AutoWork.Session writes=new AutoWork.Session();
     public long generation;
 
-    public boolean shared() { return client.getConnection() != null && PlatformHelper.get().canSendToServer(); }
+    public ClientRegions() { this.useMinecraft = true; this.fixedStoreDir = null; }
+    ClientRegions(Path localStoreDir) { this.useMinecraft = false; this.fixedStoreDir = localStoreDir; }
+
+    private Minecraft mc() {
+        if (!useMinecraft) return null;
+        if (client == null) {
+            try { client = Minecraft.getInstance(); } catch (Throwable ignored) {}
+        }
+        return client;
+    }
+
+    public boolean shared() { Minecraft c = mc(); return c != null && c.getConnection() != null && PlatformHelper.get().canSendToServer(); }
+    private void execute(Runnable action) { Minecraft c = mc(); if (c != null) c.execute(action); else action.run(); }
     public void reset() {
         writes.close();writes=new AutoWork.Session();
         shared.clear(); local.clear(); failed.clear(); requested.clear(); store = null;
@@ -62,7 +76,7 @@ public final class ClientRegions {
             }
             if (snapshot.dimension().equals(editing) && (!mine(snapshot.holder()) || !snapshot.authorized())) editing = null;
     }
-    private boolean mine(UUID holder) { return client.player != null && client.player.getUUID().equals(holder); }
+    private boolean mine(UUID holder) { Minecraft c = mc(); return c != null && c.player != null && c.player.getUUID().equals(holder); }
     public RegionBook book(String dimension) {
         if (shared()) {
             Snapshot snapshot = shared.get(dimension);
@@ -77,10 +91,14 @@ public final class ClientRegions {
     }
     private RegionStore store() {
         if (store == null) {
-            String identity = client.getSingleplayerServer() != null ? "single:" + client.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath()
-                    : "server:" + (client.getCurrentServer() == null ? "unknown" : client.getCurrentServer().ip.toLowerCase(Locale.ROOT));
-            String key = UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString();
-            Path root = client.gameDirectory.toPath().resolve("hereby-named").resolve("local").resolve(key);
+            Path root = fixedStoreDir;
+            if (root == null) {
+                Minecraft c = mc();
+                String identity = c.getSingleplayerServer() != null ? "single:" + c.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath()
+                        : "server:" + (c.getCurrentServer() == null ? "unknown" : c.getCurrentServer().ip.toLowerCase(Locale.ROOT));
+                String key = UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8)).toString();
+                root = c.gameDirectory.toPath().resolve("hereby-named").resolve("local").resolve(key);
+            }
             store = new RegionStore(root);
         }
         return store;
@@ -97,15 +115,18 @@ public final class ClientRegions {
             var decoding=WireWork.submit(() -> Snapshot.decode(bytes));
             if(!WireWork.rejected(decoding)) {
                 incoming.removeFirst();
-                decoding.whenComplete((snapshot,error) -> client.execute(() -> {
+                decoding.whenComplete((snapshot,error) -> execute(() -> {
                     if(epoch!=session) return;
                     if(error!=null) { HerebyNamed.LOG.error("Cannot decode region snapshot",error);resync=true;return; }
                     accept(snapshot);
                 }));
             }
         }
-        if(resync && incoming.isEmpty() && client.level!=null) {
-            resync=false;requested.clear();request(client.level.dimension().location().toString());
+        if(resync && incoming.isEmpty()) {
+            Minecraft c = mc();
+            if (c != null && c.level != null) {
+                resync=false;requested.clear();request(c.level.dimension().location().toString());
+            }
         }
         if(automaticSaving) return true;
         if (pendingSince != 0 && System.nanoTime() - pendingSince > 15_000_000_000L) {
@@ -139,7 +160,7 @@ public final class ClientRegions {
         });
         if(AutoWork.rejected(saving)) return false;
         automaticSaving=true;
-        saving.whenComplete((next,error) -> client.execute(() -> {
+        saving.whenComplete((next,error) -> execute(() -> {
             if(epoch!=session) return;
             automaticSaving=false;
             if(error!=null) { HerebyNamed.LOG.error("Automatic local save failed",error);failed.add(dim);return; }
@@ -177,7 +198,7 @@ public final class ClientRegions {
         edit = new RegionEdit(edit.dimension(), edit.revision(), id, edit.action(), edit.layer(), edit.region(), edit.name(), edit.color(), edit.cells());
         if(edit.action()==RegionEdit.Action.AUTO_APPLY || edit.action()==RegionEdit.Action.AUTO_ALLOW_AGAIN || edit.action()==RegionEdit.Action.AUTO_PRUNE) {
             RegionEdit automatic=edit;long epoch=session;
-            WireWork.submit(automatic::encode).whenComplete((bytes,error) -> client.execute(() -> {
+            WireWork.submit(automatic::encode).whenComplete((bytes,error) -> execute(() -> {
                 if(epoch!=session) return;
                 if(error!=null) { pending.cancel();pendingSince=0;HerebyNamed.LOG.warn("Cannot encode automatic request",error);return; }
                 try { Wire.send(bytes,PlatformHelper.get()::sendToServer); }
@@ -191,5 +212,5 @@ public final class ClientRegions {
             message("无法发送区域请求"); HerebyNamed.LOG.error("Region send failed", ex);
         }
     }
-    public void message(String text) { if (client.player != null) client.player.displayClientMessage(Component.literal("此地名曰：" + text), false); }
+    public void message(String text) { Minecraft c = mc(); if (c != null && c.player != null) c.player.displayClientMessage(Component.literal("此地名曰：" + text), false); }
 }

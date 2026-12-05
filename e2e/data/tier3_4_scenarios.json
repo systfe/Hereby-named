@@ -1,0 +1,32 @@
+{
+  "psChecks": {
+    "T3-01": { "rule": "pair_meta_and_diorama_isolation" },
+    "T3-13": { "rule": "pair_meta_docs_consistency" },
+    "T3-15": { "rule": "pair_dist_diorama_isolation" },
+    "T3-16": { "rule": "pair_docs_e2e_traceability" },
+    "T4-01": { "rule": "scenario_release_package_audit" },
+    "T4-07": { "rule": "scenario_docs_terminology_audit" },
+    "T4-08": { "rule": "scenario_unified_e2e_readiness" }
+  },
+  "gateMatrix": [
+    { "loader": "fabric-1.21.1", "fabric1211": true, "mods": [], "expectGate": false, "expectDioramaMixin": false },
+    { "loader": "fabric-1.21.1", "fabric1211": true, "mods": ["xaeroworldmap"], "expectGate": true, "expectDioramaMixin": false },
+    { "loader": "fabric-1.21.1", "fabric1211": true, "mods": ["diorama"], "expectGate": true, "expectDioramaMixin": true },
+    { "loader": "fabric-1.21.1", "fabric1211": true, "mods": ["xaeroworldmap", "diorama"], "expectGate": true, "expectDioramaMixin": true },
+
+    { "loader": "fabric-1.20.1", "fabric1211": false, "mods": [], "expectGate": false, "expectDioramaMixin": false },
+    { "loader": "fabric-1.20.1", "fabric1211": false, "mods": ["xaeroworldmap"], "expectGate": true, "expectDioramaMixin": false },
+    { "loader": "fabric-1.20.1", "fabric1211": false, "mods": ["diorama"], "expectGate": true, "expectDioramaMixin": true },
+    { "loader": "fabric-1.20.1", "fabric1211": false, "mods": ["xaeroworldmap", "diorama"], "expectGate": true, "expectDioramaMixin": true },
+
+    { "loader": "forge-1.20.1", "fabric1211": false, "mods": [], "expectGate": false, "expectDioramaMixin": false },
+    { "loader": "forge-1.20.1", "fabric1211": false, "mods": ["xaeroworldmap"], "expectGate": true, "expectDioramaMixin": false },
+    { "loader": "forge-1.20.1", "fabric1211": false, "mods": ["diorama"], "expectGate": true, "expectDioramaMixin": true },
+    { "loader": "forge-1.20.1", "fabric1211": false, "mods": ["xaeroworldmap", "diorama"], "expectGate": true, "expectDioramaMixin": true },
+
+    { "loader": "neoforge-1.21.1", "fabric1211": false, "mods": [], "expectGate": false, "expectDioramaMixin": false },
+    { "loader": "neoforge-1.21.1", "fabric1211": false, "mods": ["xaeroworldmap"], "expectGate": true, "expectDioramaMixin": false },
+    { "loader": "neoforge-1.21.1", "fabric1211": false, "mods": ["diorama"], "expectGate": true, "expectDioramaMixin": true },
+    { "loader": "neoforge-1.21.1", "fabric1211": false, "mods": ["xaeroworldmap", "diorama"], "expectGate": true, "expectDioramaMixin": true }
+  ]
+}

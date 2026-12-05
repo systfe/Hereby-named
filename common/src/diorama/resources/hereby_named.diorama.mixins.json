@@ -1,0 +1,15 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "dev.herebynamed.diorama.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "dev.herebynamed.diorama.mixin.DioramaMixinPlugin",
+  "client": [
+    "DrawModeMixin",
+    "MapScreenMixin",
+    "MinimapHudMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

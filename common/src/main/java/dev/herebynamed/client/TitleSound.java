@@ -72,11 +72,17 @@ final class TitleSound {
         ResourceLocation parsed = ResourceLocation.tryParse(id);
         if (parsed == null) { HerebyNamed.LOG.warn("Ignoring invalid title sound id: {}", id); return; }
         try {
+            ClientSoundPlayer.play(parsed, category(), volume, pitch);
+        } catch (RuntimeException ex) { HerebyNamed.LOG.warn("Cannot play title sound {}", id, ex); }
+    }
+
+    private static final class ClientSoundPlayer {
+        static void play(ResourceLocation parsed, SoundSource category, float volume, float pitch) {
             var manager = Minecraft.getInstance().getSoundManager();
             if (manager == null) return;
-            manager.play(new SimpleSoundInstance(parsed, category(), volume, pitch, RandomSource.create(), false, 0,
+            manager.play(new SimpleSoundInstance(parsed, category, volume, pitch, RandomSource.create(), false, 0,
                     SoundInstance.Attenuation.NONE, 0.0, 0.0, 0.0, true));
-        } catch (RuntimeException ex) { HerebyNamed.LOG.warn("Cannot play title sound {}", id, ex); }
+        }
     }
     private SoundSource category() {
         try { return SoundSource.valueOf(config.category.trim().toUpperCase(Locale.ROOT)); }
